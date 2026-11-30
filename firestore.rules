@@ -43,8 +43,8 @@ service cloud.firestore {
       allow create: if isMister()
         || (signedIn() && request.resource.data.uid == request.auth.uid
             && slug in players() && accountMatches(slug));
-      allow update: if isMister();
-      allow delete: if isMister() || (signedIn() && resource.data.uid == request.auth.uid);
+      // Una cuenta vinculada solo la puede liberar su propio dueño
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // Miembros del equipo y su última conexión (para "conectados ahora")
@@ -54,7 +54,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.player)).data.uid == uid;
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.player == resource.data.player;
-      allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     // Solicitudes de cuentas cuyo correo no coincide con el jugador: las aprueba el míster
@@ -62,15 +62,26 @@ service cloud.firestore {
       allow read: if isMister() || (signedIn() && request.auth.uid == uid);
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.player in players()
+        && !exists(/databases/$(database)/documents/claims/$(request.resource.data.player))
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.name == request.auth.token.get('name', '');
       allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
     }
 
-    // Fichas de la plantilla: las ve todo el mundo, solo las edita el míster
+    // Cada jugador puede cambiar solo su foto; dorsal y posición, solo el míster
+    function ownsPlayer(slug) {
+      return signedIn() && exists(/databases/$(database)/documents/claims/$(slug))
+        && get(/databases/$(database)/documents/claims/$(slug)).data.uid == request.auth.uid;
+    }
+    function validPhoto() {
+      return request.resource.data.foto is string && request.resource.data.foto.size() < 400000;
+    }
     match /plantilla/{slug} {
       allow read: if true;
       allow write: if isMister();
+      allow create: if ownsPlayer(slug) && request.resource.data.keys().hasOnly(['foto']) && validPhoto();
+      allow update: if ownsPlayer(slug)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto']) && validPhoto();
     }
 
     match /tactics/{id} {

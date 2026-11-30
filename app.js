@@ -74,9 +74,9 @@ function renderSquad(){
   $("#misterCard").innerHTML = `<div class="badge">${mp ? `<img src="${mp}" alt="">` : "CR"}</div><div><span class="tag">Míster</span>${mu && isOnline(mu) ? ` <span class="tag" style="background:#22c55e;color:#fff">En línea</span>` : ""}<h3 style="font-size:34px;margin-top:6px">Carlos Rojas</h3><p class="mute">Entrenador del Real Payosports. Prepara las tácticas, convoca y habla en privado con cada jugador.</p>${S.mister ? `<button class="btn sm ghost" data-edit="mister" type="button">Cambiar foto</button>` : ""}</div>`;
   $("#squad").innerHTML = sortedPlayers().map(([s,n]) => { const r = S.roster[s] || {}; const p = photo(r); const u = uidOf(s); const on = u && isOnline(u);
     return `<div class="pl"><div class="ph">${p ? `<img src="${p}" alt="Foto de ${esc(n)}">` : `<span class="ini">${esc(ini(n))}</span>`}${r.dorsal ? `<span class="num">${esc(r.dorsal)}</span>` : ""}</div>${on ? `<span class="on-dot">En línea</span>` : ""}
-    <div class="tx"><b>${esc(n)}</b><span class="mute small">${esc(r.pos || "Posición por asignar")}</span>${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar</button></div>` : ""}</div></div>`; }).join("");
+    <div class="tx"><b>${esc(n)}</b><span class="mute small">${esc(r.pos || "Posición por asignar")}</span>${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar</button></div>` : mySlug() === s ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Cambiar mi foto</button></div>` : ""}</div></div>`; }).join("");
 }
-document.addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b && S.mister) editPlayer(b.dataset.edit); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b && (S.mister || b.dataset.edit === mySlug())) editPlayer(b.dataset.edit); });
 function resizeImage(file){
   return new Promise((res, rej) => { const img = new Image(); const url = URL.createObjectURL(file);
     img.onload = () => { const max = 480; const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas");
@@ -85,22 +85,25 @@ function resizeImage(file){
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("img")); }; img.src = url; });
 }
 function editPlayer(slug){
-  const r = S.roster[slug] || {}; const isM = slug === "mister"; const linked = isM ? null : uidOf(slug);
+  const r = S.roster[slug] || {}; const isM = slug === "mister"; const full = S.mister && !isM;
   openModal(`<h3>${esc(pname(slug))}</h3>
-  ${isM ? "" : `<label class="f" for="eD">Dorsal</label><input type="number" id="eD" min="1" max="99" value="${esc(r.dorsal || "")}">
-  <label class="f" for="eP">Posición</label><select id="eP"><option value="">Por asignar</option>${POS.map(p => `<option${r.pos === p ? " selected" : ""}>${p}</option>`).join("")}</select>`}
+  ${full ? `<label class="f" for="eD">Dorsal</label><input type="number" id="eD" min="1" max="99" value="${esc(r.dorsal || "")}">
+  <label class="f" for="eP">Posición</label><select id="eP"><option value="">Por asignar</option>${POS.map(p => `<option${r.pos === p ? " selected" : ""}>${p}</option>`).join("")}</select>` : ""}
+  ${!S.mister ? `<p class="mute small">Puedes cambiar tu foto. El dorsal y la posición los pone el míster.</p>` : ""}
   <label class="f" for="eF">Foto</label><input type="file" id="eF" accept="image/*">
   <p class="mute small" id="eMsg"></p>
-  ${linked ? `<p class="small">Cuenta de Google vinculada (${esc(S.members[linked]?.name || "jugador")}). <button class="btn sm ghost" id="eUn" type="button">Desvincular</button></p>` : ""}
+  ${full && uidOf(slug) ? `<p class="mute small">Cuenta de Google vinculada: ${esc(S.members[uidOf(slug)]?.name || "jugador")}. Solo el propio jugador puede desvincularla.</p>` : ""}
   <div class="row" style="margin-top:14px"><button class="btn blue" id="eSave" type="button">Guardar</button><button class="btn ghost" data-close type="button">Cancelar</button></div>`);
-  const un = $("#eUn"); un && un.addEventListener("click", async () => {
-    try { const b = S.F.writeBatch(S.db); b.delete(S.F.doc(S.db, "members", linked)); b.delete(S.F.doc(S.db, "claims", slug)); await b.commit(); closeModal(); } catch (err) { $("#eMsg").textContent = "No se pudo desvincular."; } });
   $("#eSave").addEventListener("click", async () => {
-    const msg = $("#eMsg"); const nr = { ...r };
-    if (!isM) { nr.dorsal = String($("#eD").value || "").slice(0,2); nr.pos = $("#eP").value; }
-    const f = $("#eF").files[0];
-    try { if (f) { msg.textContent = "Preparando foto…"; nr.foto = await resizeImage(f); }
-      await S.F.setDoc(S.F.doc(S.db, "plantilla", slug), nr); closeModal(); } catch (err) { msg.textContent = "No se pudo guardar. Inténtalo de nuevo."; } });
+    const msg = $("#eMsg"); const f = $("#eF").files[0];
+    try {
+      if (S.mister) { const nr = { ...r }; if (full) { nr.dorsal = String($("#eD").value || "").slice(0,2); nr.pos = $("#eP").value; }
+        if (f) { msg.textContent = "Preparando foto…"; nr.foto = await resizeImage(f); }
+        await S.F.setDoc(S.F.doc(S.db, "plantilla", slug), nr); }
+      else { if (!f) { closeModal(); return; } msg.textContent = "Preparando foto…"; const foto = await resizeImage(f);
+        const ref = S.F.doc(S.db, "plantilla", slug);
+        if (S.roster[slug]) await S.F.updateDoc(ref, { foto }); else await S.F.setDoc(ref, { foto }); }
+      closeModal(); } catch (err) { msg.textContent = "No se pudo guardar. Inténtalo de nuevo."; } });
 }
 
 /* ---------------- sesión y jugadores ---------------- */
@@ -118,7 +121,12 @@ $("#who").addEventListener("click", () => {
   if (!S.user) return showGate(true);
   if (!mySlug()) return pickPlayer();
   openModal(`<h3>${esc(pname(mySlug()))}${S.mister ? " · Míster" : ""}</h3><p class="mute small">${esc(S.user.email || "")}</p>
+  ${!S.mister ? `<p class="small" style="margin-top:12px">¿Te equivocaste de jugador o quieres usar otra cuenta? Desvincula esta cuenta de tu nombre y queda libre.</p><button class="btn sm ghost" id="unlink" type="button">Desvincular mi cuenta de ${esc(pname(mySlug()))}</button><p class="err" id="unMsg"></p>` : ""}
   <div class="row" style="margin-top:14px"><button class="btn ghost" id="out" type="button">Cerrar sesión</button><button class="btn" data-close type="button">Cerrar</button></div>`);
+  const un = $("#unlink"); un && un.addEventListener("click", async () => {
+    if (un.dataset.sure !== "1") { un.dataset.sure = "1"; un.textContent = "Pulsa otra vez para confirmar"; return; }
+    const slug = mySlug(); try { const b = S.F.writeBatch(S.db); b.delete(S.F.doc(S.db, "claims", slug)); b.delete(S.F.doc(S.db, "members", S.uid)); await b.commit();
+      closeModal(); location.reload(); } catch (e) { $("#unMsg").textContent = "No se pudo desvincular."; } });
   $("#out").addEventListener("click", async () => { await goOffline(); await S.A.signOut(S.auth); closeModal(); });
 });
 $("#online").addEventListener("click", () => {
@@ -173,15 +181,15 @@ function renderRequests(){
   const L = S.mister ? S.requests : [];
   box.hidden = !L.length;
   box.innerHTML = L.length ? `<h3>Solicitudes pendientes</h3><p class="mute small">Cuentas cuyo correo no coincide con el nombre del jugador que han elegido. Apruébalas solo si sabes que es él.</p>
-  <div class="saved">${L.map(r => `<div class="it"><div style="flex:1"><b>${esc(r.name || "Sin nombre")}</b> · <span class="mute small">${esc(r.email)}</span><br><span class="small">Dice ser <b>${esc(pname(r.player))}</b>${S.claims[r.player] ? " (ya vinculado a otra cuenta)" : ""}</span></div>
-  <button class="btn sm" type="button" data-ok="${esc(r.id)}">Aprobar</button><button class="btn sm ghost" type="button" data-ko="${esc(r.id)}">Rechazar</button></div>`).join("")}</div>` : "";
+  <div class="saved">${L.map(r => `<div class="it"><div style="flex:1"><b>${esc(r.name || "Sin nombre")}</b> · <span class="mute small">${esc(r.email)}</span><br><span class="small">Dice ser <b>${esc(pname(r.player))}</b>${S.claims[r.player] ? " · ya está vinculado a otra cuenta: solo él puede liberarlo" : ""}</span></div>
+  ${S.claims[r.player] ? "" : `<button class="btn sm" type="button" data-ok="${esc(r.id)}">Aprobar</button>`}<button class="btn sm ghost" type="button" data-ko="${esc(r.id)}">Rechazar</button></div>`).join("")}</div>` : "";
 }
 document.addEventListener("click", async e => {
   const ok = e.target.closest("[data-ok]"), ko = e.target.closest("[data-ko]");
   if (!S.mister || (!ok && !ko)) return;
   const id = (ok || ko).dataset[ok ? "ok" : "ko"]; const r = S.requests.find(x => x.id === id); if (!r) return;
   try { const b = S.F.writeBatch(S.db);
-    if (ok) { const prev = S.claims[r.player]; if (prev && prev !== id) b.delete(S.F.doc(S.db, "members", prev));
+    if (ok) { if (S.claims[r.player] && S.claims[r.player] !== id) return;
       b.set(S.F.doc(S.db, "claims", r.player), { uid: id }); b.set(S.F.doc(S.db, "members", id), { player: r.player, name: r.name || "", lastSeen: 0 }); }
     b.delete(S.F.doc(S.db, "requests", id)); await b.commit(); } catch (err) {}
 });
