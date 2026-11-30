@@ -128,7 +128,7 @@ async function login(){
   const p = new S.A.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
   try { await S.A.signInWithPopup(S.auth, p); }
   catch (e) {
-    if (["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)) { try { await S.A.signInWithRedirect(S.auth, p); } catch (e2) { $("#gErr").textContent = "No se pudo abrir Google. Inténtalo de nuevo."; } }
+    if (["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)) { try { try { sessionStorage.setItem("rp-redirect", "1"); } catch (x) {} await S.A.signInWithRedirect(S.auth, p); } catch (e2) { $("#gErr").textContent = "No se pudo abrir Google. Inténtalo de nuevo."; } }
     else if (e.code !== "auth/popup-closed-by-user") { $("#gErr").textContent = "No se pudo iniciar sesión (" + esc(e.code || "error") + ")."; showGate(true); }
   }
 }
@@ -289,7 +289,8 @@ async function start(){
   A.onAuthStateChanged(S.auth, async user => {
     stopSubs(); S.user = user; S.uid = user?.uid || null; S.members = {}; S.claims = {}; S.avisos = []; S.rsvp = {}; S.tactics = []; S.chat = []; S.dm = [];
     S.mister = !!user && !!user.email && user.email.toLowerCase() === String(MISTER_EMAIL).toLowerCase();
-    if (!user) { showGate(store.get("rp-visitor") !== "1"); renderAll(); return; }
+    let fromRedirect = false; try { fromRedirect = sessionStorage.getItem("rp-redirect") === "1"; sessionStorage.removeItem("rp-redirect"); } catch (x) {}
+    if (!user) { showGate(store.get("rp-visitor") !== "1" || fromRedirect); if (fromRedirect) $("#gErr").textContent = "No se pudo completar el inicio de sesión en este navegador. Ábrela en Chrome o Safari y vuelve a intentarlo."; renderAll(); return; }
     showGate(false); store.set("rp-visitor", "1");
     // ¿Ya está vinculado?
     let me = null; try { const d = await F.getDoc(F.doc(S.db, "members", S.uid)); if (d.exists()) me = d.data(); } catch (e) {}
