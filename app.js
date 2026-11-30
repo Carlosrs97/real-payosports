@@ -2,7 +2,17 @@ import { FIREBASE_CONFIG, MISTER_EMAIL } from "./firebase-config.js";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const PLAYERS = [["juan-romero","Juan Romero"],["javier-adorna","Javier Adorna"],["julian-garcia","Julián García"],["jorge-buzon","Jorge Buzón"],["miguel-garcia","Miguel García"],["alejandro-chacon","Alejandro Chacón"],["jorge-del-valle","Jorge Del Valle"],["carlos-la-casa","Carlos La Casa"],["rafael-rueda","Rafael Rueda"],["david-camino","David Camino"],["alvaro-camino","Álvaro Camino"]];
-const POS = ["Portero","Defensa","Centrocampista","Delantero"];
+// Posiciones de fútbol 7
+const POSF7 = [["POR","Portero"],["DFC","Defensa central (cierre)"],["LD","Lateral derecho"],["LI","Lateral izquierdo"],["MCD","Pivote"],["MC","Mediocentro"],["MD","Banda derecha"],["MI","Banda izquierda"],["MP","Mediapunta"],["DC","Delantero centro"]];
+const POS = POSF7.map(p => p[1]);
+const posName = c => (POSF7.find(p => p[0] === c) || [, c])[1];
+const prefsOf = s => { const r = S.roster[s] || {}; return { fav: typeof r.fav === "string" ? r.fav : "", puede: Array.isArray(r.puede) ? r.puede.filter(x => typeof x === "string") : [] }; };
+// Puesto aproximado de una ficha según dónde está en el campo
+function zoneOf(i, p){ if (i === 0) return "POR"; const side = p.x < 130 ? "I" : p.x > 270 ? "D" : "C";
+  if (p.y >= 400) return side === "I" ? "LI" : side === "D" ? "LD" : "DFC";
+  if (p.y >= 250) return side === "I" ? "MI" : side === "D" ? "MD" : (p.y >= 340 ? "MCD" : "MC");
+  if (p.y >= 215) return side === "I" ? "MI" : side === "D" ? "MD" : "MP";
+  return "DC"; }
 const FORMS = ["2-3-1","3-2-1","3-1-2","2-2-2","1-3-2"];
 const PRIVATE = ["tacticas","avisos","vestuario","privado"];
 const VIEWS = ["inicio","plantilla","tacticas","avisos","vestuario","privado","equipacion","liga","patrocinador"];
@@ -74,7 +84,7 @@ function renderSquad(){
   $("#misterCard").innerHTML = `<div class="badge">${mp ? `<img src="${mp}" alt="">` : "CR"}</div><div><span class="tag">Míster</span>${mu && isOnline(mu) ? ` <span class="tag" style="background:#22c55e;color:#fff">En línea</span>` : ""}<h3 style="font-size:34px;margin-top:6px">Carlos Rojas</h3><p class="mute">Entrenador del Real Payosports. Prepara las tácticas, convoca y habla en privado con cada jugador.</p>${S.mister ? `<button class="btn sm ghost" data-edit="mister" type="button">Cambiar foto</button>` : ""}</div>`;
   $("#squad").innerHTML = sortedPlayers().map(([s,n]) => { const r = S.roster[s] || {}; const p = photo(r); const u = uidOf(s); const on = u && isOnline(u);
     return `<div class="pl"><div class="ph">${p ? `<img src="${p}" alt="Foto de ${esc(n)}">` : `<span class="ini">${esc(ini(n))}</span>`}${r.dorsal ? `<span class="num">${esc(r.dorsal)}</span>` : ""}</div>${on ? `<span class="on-dot">En línea</span>` : ""}
-    <div class="tx"><b>${esc(n)}</b><span class="mute small">${esc(r.pos || "Posición por asignar")}</span>${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar</button></div>` : mySlug() === s ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Cambiar mi foto</button></div>` : ""}</div></div>`; }).join("");
+    <div class="tx"><b>${esc(n)}</b><span class="mute small">${esc(r.pos || "Posición por asignar")}</span>${(() => { const pr = prefsOf(s); return pr.fav || pr.puede.length ? `<div class="small" style="margin-top:6px">${pr.fav ? `<span class="tag">★ ${esc(pr.fav)}</span>` : ""}${pr.puede.filter(c => c !== pr.fav).map(c => `<span class="tag n" title="${esc(posName(c))}">${esc(c)}</span>`).join("")}</div>` : ""; })()}${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar</button></div>` : mySlug() === s ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar mi ficha</button></div>` : ""}</div></div>`; }).join("");
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-edit]"); if (b && (S.mister || b.dataset.edit === mySlug())) editPlayer(b.dataset.edit); });
 function resizeImage(file){
@@ -85,24 +95,34 @@ function resizeImage(file){
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("img")); }; img.src = url; });
 }
 function editPlayer(slug){
-  const r = S.roster[slug] || {}; const isM = slug === "mister"; const full = S.mister && !isM;
+  const r = S.roster[slug] || {}; const isM = slug === "mister"; const full = S.mister && !isM; const own = !S.mister && slug === mySlug(); const pr = prefsOf(slug);
+  const prefsForm = `<label class="f">Posiciones en las que puedes jugar</label><div class="seg" id="ePu">${POSF7.map(([c,n]) => `<button type="button" data-c="${c}" class="${pr.puede.includes(c) ? "on" : ""}" title="${esc(n)}">${c}</button>`).join("")}</div>
+    <p class="mute small">${POSF7.map(([c,n]) => c + " = " + n).join(" · ")}</p>
+    <label class="f" for="eFav">Tu posición favorita</label><select id="eFav"><option value="">Sin elegir</option>${POSF7.map(([c,n]) => `<option value="${c}"${pr.fav === c ? " selected" : ""}>${c} · ${esc(n)}</option>`).join("")}</select>`;
+  const prefsView = pr.fav || pr.puede.length ? `<p class="small"><b>Lo que ha elegido el jugador:</b> favorita ${pr.fav ? esc(pr.fav + " (" + posName(pr.fav) + ")") : "sin elegir"} · puede jugar de ${pr.puede.length ? esc(pr.puede.join(", ")) : "sin elegir"}</p>` : `<p class="mute small">El jugador aún no ha elegido sus posiciones.</p>`;
   openModal(`<h3>${esc(pname(slug))}</h3>
-  ${full ? `<label class="f" for="eD">Dorsal</label><input type="number" id="eD" min="1" max="99" value="${esc(r.dorsal || "")}">
-  <label class="f" for="eP">Posición</label><select id="eP"><option value="">Por asignar</option>${POS.map(p => `<option${r.pos === p ? " selected" : ""}>${p}</option>`).join("")}</select>` : ""}
-  ${!S.mister ? `<p class="mute small">Puedes cambiar tu foto. El dorsal y la posición los pone el míster.</p>` : ""}
+  ${full ? `${prefsView}<label class="f" for="eD">Dorsal</label><input type="number" id="eD" min="1" max="99" value="${esc(r.dorsal || "")}">
+  <label class="f" for="eP">Posición asignada por el míster</label><select id="eP"><option value="">Por asignar</option>${POS.map(p => `<option${r.pos === p ? " selected" : ""}>${p}</option>`).join("")}${r.pos && !POS.includes(r.pos) ? `<option selected>${esc(r.pos)}</option>` : ""}</select>` : ""}
+  ${own ? `<p class="mute small">El dorsal y la posición asignada los pone el míster.</p>${prefsForm}` : ""}
   <label class="f" for="eF">Foto</label><input type="file" id="eF" accept="image/*">
   <p class="mute small" id="eMsg"></p>
   ${full && uidOf(slug) ? `<p class="mute small">Cuenta de Google vinculada: ${esc(S.members[uidOf(slug)]?.name || "jugador")}. Solo el propio jugador puede desvincularla.</p>` : ""}
   <div class="row" style="margin-top:14px"><button class="btn blue" id="eSave" type="button">Guardar</button><button class="btn ghost" data-close type="button">Cancelar</button></div>`);
+  const pu = $("#ePu"); pu && pu.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) b.classList.toggle("on"); });
   $("#eSave").addEventListener("click", async () => {
     const msg = $("#eMsg"); const f = $("#eF").files[0];
     try {
       if (S.mister) { const nr = { ...r }; if (full) { nr.dorsal = String($("#eD").value || "").slice(0,2); nr.pos = $("#eP").value; }
         if (f) { msg.textContent = "Preparando foto…"; nr.foto = await resizeImage(f); }
         await S.F.setDoc(S.F.doc(S.db, "plantilla", slug), nr); }
-      else { if (!f) { closeModal(); return; } msg.textContent = "Preparando foto…"; const foto = await resizeImage(f);
+      else if (own) { const ch = {};
+        const puede = [...document.querySelectorAll("#ePu .on")].map(b => b.dataset.c); const fav = $("#eFav").value;
+        if (fav && !puede.includes(fav)) puede.unshift(fav);
+        if (JSON.stringify(puede) !== JSON.stringify(pr.puede)) ch.puede = puede; if (fav !== pr.fav) ch.fav = fav;
+        if (f) { msg.textContent = "Preparando foto…"; ch.foto = await resizeImage(f); }
+        if (!Object.keys(ch).length) { closeModal(); return; }
         const ref = S.F.doc(S.db, "plantilla", slug);
-        if (S.roster[slug]) await S.F.updateDoc(ref, { foto }); else await S.F.setDoc(ref, { foto }); }
+        if (S.roster[slug]) await S.F.updateDoc(ref, ch); else await S.F.setDoc(ref, ch); }
       closeModal(); } catch (err) { msg.textContent = "No se pudo guardar. Inténtalo de nuevo."; } });
 }
 
@@ -217,15 +237,20 @@ function drawPitch(){
 }
 function renderForms(){ $("#forms").innerHTML = FORMS.map(f => `<button type="button" class="${f === form ? "on" : ""}" data-f="${f}">1-${f}</button>`).join(""); }
 $("#forms").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; form = b.dataset.f; pos = layout(form); renderForms(); drawPitch(); });
-function renderAsg(){ $("#asg").innerHTML = pos.map((_,i) => `<div><label for="a${i}">${i === 0 ? "Portero" : "Ficha " + (i+1)}</label><select id="a${i}" data-a="${i}"><option value="">—</option>${sortedPlayers().map(([s,n]) => `<option value="${s}"${asg[i] === s ? " selected" : ""}>${esc(withNum(s,n))}</option>`).join("")}</select></div>`).join(""); }
-$("#asg").addEventListener("change", e => { const i = +e.target.dataset.a; const v = e.target.value; asg = asg.map((x,j) => j !== i && x === v && v ? "" : x); asg[i] = v; renderAsg(); drawPitch(); });
+function renderAsg(){ $("#asg").innerHTML = pos.map((p,i) => { const z = zoneOf(i, p);
+  const opts = sortedPlayers().map(([s,n]) => { const pr = prefsOf(s); const mark = pr.fav === z ? "★ " : pr.puede.includes(z) ? "✓ " : ""; return { s, n, mark, rank: mark === "★ " ? 0 : mark ? 1 : 2, fav: pr.fav }; }).sort((a,b) => a.rank - b.rank);
+  return `<div><label for="a${i}">${i === 0 ? "Portero" : "Ficha " + (i+1)} · <b title="${esc(posName(z))}">${z}</b></label><select id="a${i}" data-a="${i}"><option value="">—</option>${opts.map(o => `<option value="${o.s}"${asg[i] === o.s ? " selected" : ""}>${o.mark}${esc(withNum(o.s,o.n))}${o.fav ? " (fav. " + esc(o.fav) + ")" : ""}</option>`).join("")}</select></div>`; }).join("") + prefsTable(); }
+function prefsTable(){
+  const rows = sortedPlayers().map(([s,n]) => { const pr = prefsOf(s); return `<tr><td>${esc(withNum(s,n))}</td><td>${pr.fav ? `<b>${esc(pr.fav)}</b>` : "—"}</td><td>${pr.puede.length ? esc(pr.puede.join(", ")) : "—"}</td></tr>`; }).join("");
+  return `<details style="grid-column:1/-1;margin-top:6px"><summary style="cursor:pointer;font-weight:700;min-height:40px;display:flex;align-items:center">Posiciones que ha elegido cada jugador</summary><div class="scroll"><table class="pt"><thead><tr><th>Jugador</th><th>Favorita</th><th>Puede jugar</th></tr></thead><tbody>${rows}</tbody></table></div><p class="mute small">★ = es su posición favorita · ✓ = puede jugar ahí. Las fichas cambian de puesto según dónde las coloques.</p></details>`; }
+$("#asg").addEventListener("change", e => { const i = +e.target.dataset.a; const v = e.target.value; asg = asg.map((x,j) => j !== i && x === v && v ? "" : x); asg[i] = v; const open = $("#asg details")?.open; renderAsg(); if (open) $("#asg details").open = true; drawPitch(); });
 $("#tReset").addEventListener("click", () => { pos = layout(form); drawPitch(); });
 let drag = null; const svg = $("#pitch");
 svg.addEventListener("pointerdown", e => { const g = e.target.closest(".tok"); if (!g) return; drag = +g.dataset.i; svg.setPointerCapture(e.pointerId); });
 svg.addEventListener("pointermove", e => { if (drag === null) return; const m = svg.getScreenCTM(); if (!m) return; const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
   pos[drag] = { x: Math.max(24, Math.min(376, Math.round(pt.x))), y: Math.max(24, Math.min(576, Math.round(pt.y))) };
   const g = svg.querySelector(`.tok[data-i="${drag}"]`); g && g.setAttribute("transform", `translate(${pos[drag].x},${pos[drag].y})`); });
-const endDrag = () => { drag = null; }; svg.addEventListener("pointerup", endDrag); svg.addEventListener("pointercancel", endDrag);
+const endDrag = () => { if (drag !== null) { drag = null; const open = $("#asg details")?.open; renderAsg(); if (open) $("#asg details").open = true; } }; svg.addEventListener("pointerup", endDrag); svg.addEventListener("pointercancel", endDrag);
 $("#tSave").addEventListener("click", async () => { const n = $("#tName").value.trim(); if (!n) { $("#tName").focus(); return; }
   try { await S.F.addDoc(S.F.collection(S.db, "tactics"), { nombre: n.slice(0,60), form, pos, asg, notas: $("#tNotes").value.slice(0,2000), ts: Date.now() }); $("#tName").value = ""; $("#tNotes").value = ""; } catch (e) { $("#tName").placeholder = "No se pudo guardar"; } });
 function renderTactics(){

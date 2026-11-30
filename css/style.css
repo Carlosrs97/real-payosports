@@ -178,3 +178,5 @@ footer img{height:46px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .top{padding-top:env(safe-area-inset-top)}
 [hidden]{display:none!important}
+.pt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.pt th,.pt td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}.pt th{font-size:13px;color:var(--mute)}
+.tag{margin-bottom:4px}

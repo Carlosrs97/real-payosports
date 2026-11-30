@@ -68,20 +68,23 @@ service cloud.firestore {
       allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
     }
 
-    // Cada jugador puede cambiar solo su foto; dorsal y posición, solo el míster
+    // Cada jugador puede cambiar su foto y sus posiciones preferidas; dorsal y posición asignada, solo el míster
     function ownsPlayer(slug) {
       return signedIn() && exists(/databases/$(database)/documents/claims/$(slug))
         && get(/databases/$(database)/documents/claims/$(slug)).data.uid == request.auth.uid;
     }
-    function validPhoto() {
-      return request.resource.data.foto is string && request.resource.data.foto.size() < 400000;
+    function validOwn() {
+      let d = request.resource.data;
+      return (!('foto' in d) || (d.foto is string && d.foto.size() < 400000))
+        && (!('puede' in d) || (d.puede is list && d.puede.size() <= 10))
+        && (!('fav' in d) || (d.fav is string && d.fav.size() <= 4));
     }
     match /plantilla/{slug} {
       allow read: if true;
       allow write: if isMister();
-      allow create: if ownsPlayer(slug) && request.resource.data.keys().hasOnly(['foto']) && validPhoto();
+      allow create: if ownsPlayer(slug) && request.resource.data.keys().hasOnly(['foto', 'puede', 'fav']) && validOwn();
       allow update: if ownsPlayer(slug)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto']) && validPhoto();
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto', 'puede', 'fav']) && validOwn();
     }
 
     match /tactics/{id} {
