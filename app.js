@@ -13,6 +13,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const ini = n => { const w = n.split(" "); return w[0][0] + w[w.length-1][0]; };
 const pname = s => s === "mister" ? "Carlos Rojas" : (PLAYERS.find(p => p[0] === s) || [,"Jugador"])[1];
 const short = s => { const w = pname(s).split(" "); const dup = PLAYERS.filter(p => p[1].split(" ")[0] === w[0]).length > 1; return dup && w[1] ? w[0] + " " + w[1][0] + "." : w[0]; };
+const dorsalOf = s => { if (s === "mister") return -1; const d = parseInt((S.roster[s] || {}).dorsal, 10); return isNaN(d) ? Infinity : d; };
+const byDorsal = (a, b) => dorsalOf(a) - dorsalOf(b) || PLAYERS.findIndex(p => p[0] === a) - PLAYERS.findIndex(p => p[0] === b);
+const sortedPlayers = () => [...PLAYERS].sort((a, b) => byDorsal(a[0], b[0]));
+const withNum = (s, n) => { const d = (S.roster[s] || {}).dorsal; return d ? d + " · " + n : n; };
 const fmt = (t, o) => { try { return new Date(t).toLocaleString("es-ES", o); } catch (e) { return ""; } };
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
 
@@ -64,7 +68,7 @@ const photo = r => r && typeof r.foto === "string" && /^data:image\/(jpeg|png|we
 function renderSquad(){
   const mr = S.roster.mister || {}; const mp = photo(mr); const mu = uidOf("mister");
   $("#misterCard").innerHTML = `<div class="badge">${mp ? `<img src="${mp}" alt="">` : "CR"}</div><div><span class="tag">Míster</span>${mu && isOnline(mu) ? ` <span class="tag" style="background:#22c55e;color:#fff">En línea</span>` : ""}<h3 style="font-size:34px;margin-top:6px">Carlos Rojas</h3><p class="mute">Entrenador del Real Payosports. Prepara las tácticas, convoca y habla en privado con cada jugador.</p>${S.mister ? `<button class="btn sm ghost" data-edit="mister" type="button">Cambiar foto</button>` : ""}</div>`;
-  $("#squad").innerHTML = PLAYERS.map(([s,n]) => { const r = S.roster[s] || {}; const p = photo(r); const u = uidOf(s); const on = u && isOnline(u);
+  $("#squad").innerHTML = sortedPlayers().map(([s,n]) => { const r = S.roster[s] || {}; const p = photo(r); const u = uidOf(s); const on = u && isOnline(u);
     return `<div class="pl"><div class="ph">${p ? `<img src="${p}" alt="Foto de ${esc(n)}">` : `<span class="ini">${esc(ini(n))}</span>`}${r.dorsal ? `<span class="num">${esc(r.dorsal)}</span>` : ""}</div>${on ? `<span class="on-dot">En línea</span>` : ""}
     <div class="tx"><b>${esc(n)}</b><span class="mute small">${esc(r.pos || "Posición por asignar")}</span>${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-edit="${s}" type="button">Editar</button></div>` : ""}</div></div>`; }).join("");
 }
@@ -114,7 +118,7 @@ $("#who").addEventListener("click", () => {
   $("#out").addEventListener("click", async () => { await goOffline(); await S.A.signOut(S.auth); closeModal(); });
 });
 $("#online").addEventListener("click", () => {
-  const on = Object.keys(S.members).filter(isOnline).sort((a,b) => nameOfUid(a).localeCompare(nameOfUid(b)));
+  const on = Object.keys(S.members).filter(isOnline).sort((a,b) => byDorsal(S.members[a].player, S.members[b].player));
   openModal(`<h3>Conectados ahora</h3><div class="ppl">${on.length ? on.map(u => `<div><span class="dot"></span>${esc(nameOfUid(u))}${S.members[u].player === "mister" ? " · Míster" : ""}${u === S.uid ? " (tú)" : ""}</div>`).join("") : `<p class="mute">Nadie más conectado ahora mismo.</p>`}</div><button class="btn" data-close type="button" style="margin-top:14px">Cerrar</button>`);
 });
 
@@ -136,7 +140,7 @@ async function login(){
 function pickPlayer(){
   const taken = Object.keys(S.claims);
   openModal(`<h3>¿Qué jugador eres?</h3><p class="mute">Elige tu nombre. Solo se hace una vez y queda unido a tu cuenta de Google.</p>
-  <div class="picks">${PLAYERS.map(([s,n]) => `<button type="button" data-pick="${s}" ${taken.includes(s) ? "disabled title='Ya elegido'" : ""}>${esc(n)}</button>`).join("")}</div>
+  <div class="picks">${sortedPlayers().map(([s,n]) => `<button type="button" data-pick="${s}" ${taken.includes(s) ? "disabled title='Ya elegido'" : ""}>${esc(withNum(s,n))}</button>`).join("")}</div>
   <p class="mute small" id="pkMsg" style="margin-top:12px">Si tu nombre sale ya elegido por error, avisa al míster para que lo libere.</p>
   <button class="btn ghost sm" type="button" data-close style="margin-top:6px">Ahora no</button>`);
   document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", async () => {
@@ -172,7 +176,7 @@ function drawPitch(){
 }
 function renderForms(){ $("#forms").innerHTML = FORMS.map(f => `<button type="button" class="${f === form ? "on" : ""}" data-f="${f}">1-${f}</button>`).join(""); }
 $("#forms").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; form = b.dataset.f; pos = layout(form); renderForms(); drawPitch(); });
-function renderAsg(){ $("#asg").innerHTML = pos.map((_,i) => `<div><label for="a${i}">${i === 0 ? "Portero" : "Ficha " + (i+1)}</label><select id="a${i}" data-a="${i}"><option value="">—</option>${PLAYERS.map(([s,n]) => `<option value="${s}"${asg[i] === s ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`).join(""); }
+function renderAsg(){ $("#asg").innerHTML = pos.map((_,i) => `<div><label for="a${i}">${i === 0 ? "Portero" : "Ficha " + (i+1)}</label><select id="a${i}" data-a="${i}"><option value="">—</option>${sortedPlayers().map(([s,n]) => `<option value="${s}"${asg[i] === s ? " selected" : ""}>${esc(withNum(s,n))}</option>`).join("")}</select></div>`).join(""); }
 $("#asg").addEventListener("change", e => { const i = +e.target.dataset.a; const v = e.target.value; asg = asg.map((x,j) => j !== i && x === v && v ? "" : x); asg[i] = v; renderAsg(); drawPitch(); });
 $("#tReset").addEventListener("click", () => { pos = layout(form); drawPitch(); });
 let drag = null; const svg = $("#pitch");
@@ -208,7 +212,7 @@ function renderAvisos(){
   if (!L.length) { $("#avList").innerHTML = `<div class="card mute">${S.mister ? "Publica la primera convocatoria arriba." : "El míster aún no ha publicado avisos."}</div>`; return; }
   const mine = S.rsvp[S.uid] || {};
   $("#avList").innerHTML = L.map(a => { const d = a.fecha ? new Date(a.fecha) : null; const ok = d && !isNaN(d);
-    const yes = [], no = []; for (const [u, ans] of Object.entries(S.rsvp)) { if (ans[a.id] === "si") yes.push(nameOfUid(u)); if (ans[a.id] === "no") no.push(nameOfUid(u)); }
+    const yes = [], no = []; for (const [u, ans] of Object.entries(S.rsvp).sort((x,y) => byDorsal(S.members[x[0]]?.player, S.members[y[0]]?.player))) { if (ans[a.id] === "si") yes.push(nameOfUid(u)); if (ans[a.id] === "no") no.push(nameOfUid(u)); }
     const ask = a.tipo !== "Aviso";
     return `<article class="ev"><div class="d">${ok ? `<b>${d.getDate()}</b><span>${esc(fmt(d,{month:"short"}))} · ${esc(fmt(d,{hour:"2-digit",minute:"2-digit"}))}</span>` : `<b>!</b><span>Aviso</span>`}</div>
     <div><span class="tag ${a.tipo === "Entrenamiento" ? "b" : a.tipo === "Aviso" ? "n" : ""}">${esc(a.tipo)}</span>${a.lugar ? `<span class="mute small">${esc(a.lugar)}</span>` : ""}
@@ -242,7 +246,7 @@ function renderDmList(){
   if (!S.mister) { wrap.style.gridTemplateColumns = "1fr"; L.innerHTML = ""; L.hidden = true; $("#dmSub").textContent = "Tu conversación privada con el míster, Carlos Rojas. Nadie más la ve."; return; }
   L.hidden = false; wrap.style.gridTemplateColumns = "";
   $("#dmSub").textContent = "Conversación privada con cada jugador. Nadie más la ve.";
-  L.innerHTML = PLAYERS.map(([s,n]) => { const u = uidOf(s); return `<button type="button" data-dm="${u ? esc(u) : ""}" ${u ? "" : "disabled title='Aún no ha entrado en la web'"} class="${u && u === S.dmWith ? "on" : ""}">${u && isOnline(u) ? `<span class="dot" style="display:inline-block;margin-right:6px"></span>` : ""}${esc(n)}${u ? "" : "<br><span class='small'>sin conectar</span>"}</button>`; }).join("");
+  L.innerHTML = sortedPlayers().map(([s,n]) => { const u = uidOf(s); return `<button type="button" data-dm="${u ? esc(u) : ""}" ${u ? "" : "disabled title='Aún no ha entrado en la web'"} class="${u && u === S.dmWith ? "on" : ""}">${u && isOnline(u) ? `<span class="dot" style="display:inline-block;margin-right:6px"></span>` : ""}${esc(withNum(s,n))}${u ? "" : "<br><span class='small'>sin conectar</span>"}</button>`; }).join("");
 }
 $("#dmList").addEventListener("click", e => { const b = e.target.closest("[data-dm]"); if (b && b.dataset.dm) openDm(b.dataset.dm); });
 function openDm(u){
@@ -285,7 +289,7 @@ async function start(){
   S.A = A; S.F = F;
   const fa = app.initializeApp(FIREBASE_CONFIG); S.auth = A.getAuth(fa); S.db = F.getFirestore(fa);
   A.getRedirectResult(S.auth).catch(() => {});
-  S.subs0 = F.onSnapshot(F.collection(S.db, "plantilla"), sn => { const r = {}; sn.docs.forEach(d => r[d.id] = d.data()); S.roster = r; renderSquad(); drawPitch(); }, () => {});
+  S.subs0 = F.onSnapshot(F.collection(S.db, "plantilla"), sn => { const r = {}; sn.docs.forEach(d => r[d.id] = d.data()); S.roster = r; renderSquad(); renderAsg(); drawPitch(); if (isMember()) { renderDmList(); renderAvisos(); } }, () => {});
   A.onAuthStateChanged(S.auth, async user => {
     stopSubs(); S.user = user; S.uid = user?.uid || null; S.members = {}; S.claims = {}; S.avisos = []; S.rsvp = {}; S.tactics = []; S.chat = []; S.dm = [];
     S.mister = !!user && !!user.email && user.email.toLowerCase() === String(MISTER_EMAIL).toLowerCase();
