@@ -13,6 +13,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const ini = n => { const w = n.split(" "); return w[0][0] + w[w.length-1][0]; };
 const pname = s => s === "mister" ? "Carlos Rojas" : (PLAYERS.find(p => p[0] === s) || [,"Jugador"])[1];
 const short = s => { const w = pname(s).split(" "); const dup = PLAYERS.filter(p => p[1].split(" ")[0] === w[0]).length > 1; return dup && w[1] ? w[0] + " " + w[1][0] + "." : w[0]; };
+// Palabras que deben aparecer en el correo o en el nombre de la cuenta de Google de cada jugador
+const TOKENS = { "juan-romero":["juan","romero"], "javier-adorna":["javier","adorna"], "julian-garcia":["julian","garcia"], "jorge-buzon":["jorge","buzon"], "miguel-garcia":["miguel","garcia"], "alejandro-chacon":["alejandro","alex","chacon"], "jorge-del-valle":["jorge","valle"], "carlos-la-casa":["carlos","lacasa","la casa"], "rafael-rueda":["rafael","rafa","rueda"], "david-camino":["david","camino"], "alvaro-camino":["alvaro","camino"] };
+const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const accountMatches = slug => { const hay = norm(S.user?.email) + " " + norm(S.user?.displayName); return (TOKENS[slug] || []).some(t => hay.includes(t)); };
 const dorsalOf = s => { if (s === "mister") return -1; const d = parseInt((S.roster[s] || {}).dorsal, 10); return isNaN(d) ? Infinity : d; };
 const byDorsal = (a, b) => dorsalOf(a) - dorsalOf(b) || PLAYERS.findIndex(p => p[0] === a) - PLAYERS.findIndex(p => p[0] === b);
 const sortedPlayers = () => [...PLAYERS].sort((a, b) => byDorsal(a[0], b[0]));
@@ -104,7 +108,7 @@ function renderTop(){
   const w = $("#who");
   if (!S.configured) w.textContent = "Modo vista";
   else if (!S.user) w.textContent = "Entrar";
-  else w.textContent = mySlug() ? (S.mister ? "Míster" : short(mySlug())) : "Elegir jugador";
+  else w.textContent = mySlug() ? (S.mister ? (S.requests.length ? "Míster · " + S.requests.length + " solicitud" + (S.requests.length > 1 ? "es" : "") : "Míster") : short(mySlug())) : (S.myRequest ? "Esperando al míster" : "Elegir jugador");
   const o = $("#online"); const on = Object.keys(S.members).filter(isOnline);
   o.hidden = !isMember(); o.innerHTML = `<span class="dot"></span>${on.length}<span class="sr"> conectados</span>`;
   o.setAttribute("aria-label", on.length + " conectados ahora");
@@ -139,19 +143,48 @@ async function login(){
 
 function pickPlayer(){
   const taken = Object.keys(S.claims);
+  if (S.myRequest) { openModal(`<h3>Solicitud enviada</h3><p>Has pedido entrar como <b>${esc(pname(S.myRequest.player))}</b>. En cuanto el míster la apruebe entrarás automáticamente.</p><div class="row" style="margin-top:14px"><button class="btn ghost" id="rqCancel" type="button">Cancelar solicitud</button><button class="btn" data-close type="button">Cerrar</button></div>`);
+    $("#rqCancel").addEventListener("click", async () => { try { await S.F.deleteDoc(S.F.doc(S.db, "requests", S.uid)); } catch (e) {} closeModal(); }); return; }
   openModal(`<h3>¿Qué jugador eres?</h3><p class="mute">Elige tu nombre. Solo se hace una vez y queda unido a tu cuenta de Google.</p>
   <div class="picks">${sortedPlayers().map(([s,n]) => `<button type="button" data-pick="${s}" ${taken.includes(s) ? "disabled title='Ya elegido'" : ""}>${esc(withNum(s,n))}</button>`).join("")}</div>
   <p class="mute small" id="pkMsg" style="margin-top:12px">Si tu nombre sale ya elegido por error, avisa al míster para que lo libere.</p>
   <button class="btn ghost sm" type="button" data-close style="margin-top:6px">Ahora no</button>`);
   document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", async () => {
-    const slug = b.dataset.pick; $("#pkMsg").textContent = "Guardando…";
+    const slug = b.dataset.pick;
+    if (!accountMatches(slug)) {
+      openModal(`<h3>¿Seguro que eres ${esc(pname(slug))}?</h3><p>Tu cuenta de Google (<b>${esc(S.user.email || "")}</b>) no se parece a ese nombre. Para evitar suplantaciones, el míster tiene que aprobarlo.</p>
+      <p class="mute small" id="rqMsg"></p><div class="row" style="margin-top:14px"><button class="btn" id="rqSend" type="button">Pedir aprobación al míster</button><button class="btn ghost" id="rqBack" type="button">Elegir otro</button></div>`);
+      $("#rqBack").addEventListener("click", pickPlayer);
+      $("#rqSend").addEventListener("click", async () => { try { await S.F.setDoc(S.F.doc(S.db, "requests", S.uid), { player: slug, email: S.user.email || "", name: S.user.displayName || "", ts: Date.now() });
+        S.myRequest = { player: slug }; renderTop(); pickPlayer(); } catch (e) { $("#rqMsg").textContent = "No se pudo enviar la solicitud."; } });
+      return; }
+    $("#pkMsg").textContent = "Guardando…";
     try { const bt = S.F.writeBatch(S.db);
       bt.set(S.F.doc(S.db, "claims", slug), { uid: S.uid });
       bt.set(S.F.doc(S.db, "members", S.uid), { player: slug, name: S.user.displayName || "", lastSeen: Date.now() });
       await bt.commit(); closeModal(); }
-    catch (e) { $("#pkMsg").textContent = "Ese jugador ya está elegido por otra cuenta. Si eres tú, pide al míster que lo libere."; }
+    catch (e) { $("#pkMsg").textContent = "No se pudo: ese jugador ya está elegido o tu cuenta no coincide. Avisa al míster."; }
   }));
 }
+
+/* ---------------- solicitudes (míster) ---------------- */
+function renderRequests(){
+  const box = $("#reqBox"); if (!box) return;
+  const L = S.mister ? S.requests : [];
+  box.hidden = !L.length;
+  box.innerHTML = L.length ? `<h3>Solicitudes pendientes</h3><p class="mute small">Cuentas cuyo correo no coincide con el nombre del jugador que han elegido. Apruébalas solo si sabes que es él.</p>
+  <div class="saved">${L.map(r => `<div class="it"><div style="flex:1"><b>${esc(r.name || "Sin nombre")}</b> · <span class="mute small">${esc(r.email)}</span><br><span class="small">Dice ser <b>${esc(pname(r.player))}</b>${S.claims[r.player] ? " (ya vinculado a otra cuenta)" : ""}</span></div>
+  <button class="btn sm" type="button" data-ok="${esc(r.id)}">Aprobar</button><button class="btn sm ghost" type="button" data-ko="${esc(r.id)}">Rechazar</button></div>`).join("")}</div>` : "";
+}
+document.addEventListener("click", async e => {
+  const ok = e.target.closest("[data-ok]"), ko = e.target.closest("[data-ko]");
+  if (!S.mister || (!ok && !ko)) return;
+  const id = (ok || ko).dataset[ok ? "ok" : "ko"]; const r = S.requests.find(x => x.id === id); if (!r) return;
+  try { const b = S.F.writeBatch(S.db);
+    if (ok) { const prev = S.claims[r.player]; if (prev && prev !== id) b.delete(S.F.doc(S.db, "members", prev));
+      b.set(S.F.doc(S.db, "claims", r.player), { uid: id }); b.set(S.F.doc(S.db, "members", id), { player: r.player, name: r.name || "", lastSeen: 0 }); }
+    b.delete(S.F.doc(S.db, "requests", id)); await b.commit(); } catch (err) {}
+});
 
 /* ---------------- presencia ---------------- */
 async function beat(){ if (!isMember() || !S.members[S.uid]) return; try { await S.F.updateDoc(S.F.doc(S.db, "members", S.uid), { lastSeen: Date.now() }); } catch (e) {} }
@@ -263,7 +296,7 @@ function renderDm(){
 $("#dForm").addEventListener("submit", async e => { e.preventDefault(); const v = $("#dIn").value.trim(); if (!v || !isMember()) return; const to = S.mister ? S.dmWith : S.uid; if (!to) return; $("#dIn").value = "";
   try { await S.F.addDoc(S.F.collection(S.db, "dm", to, "msgs"), { from: S.uid, text: v.slice(0,1000), ts: Date.now() }); } catch (err) { $("#dIn").value = v; } });
 
-function renderAll(){ renderTop(); renderGlance(); renderSquad(); renderTactics(); renderAvisos(); renderGroup(); renderDmList(); renderDm(); route(); }
+function renderAll(){ renderTop(); renderRequests(); renderGlance(); renderSquad(); renderTactics(); renderAvisos(); renderGroup(); renderDmList(); renderDm(); route(); }
 
 /* ---------------- instalar app ---------------- */
 let deferred = null;
@@ -291,7 +324,7 @@ async function start(){
   A.getRedirectResult(S.auth).catch(() => {});
   S.subs0 = F.onSnapshot(F.collection(S.db, "plantilla"), sn => { const r = {}; sn.docs.forEach(d => r[d.id] = d.data()); S.roster = r; renderSquad(); renderAsg(); drawPitch(); if (isMember()) { renderDmList(); renderAvisos(); } }, () => {});
   A.onAuthStateChanged(S.auth, async user => {
-    stopSubs(); S.user = user; S.uid = user?.uid || null; S.members = {}; S.claims = {}; S.avisos = []; S.rsvp = {}; S.tactics = []; S.chat = []; S.dm = [];
+    stopSubs(); S.user = user; S.uid = user?.uid || null; S.members = {}; S.claims = {}; S.requests = []; S.myRequest = null; S.avisos = []; S.rsvp = {}; S.tactics = []; S.chat = []; S.dm = [];
     S.mister = !!user && !!user.email && user.email.toLowerCase() === String(MISTER_EMAIL).toLowerCase();
     let fromRedirect = false; try { fromRedirect = sessionStorage.getItem("rp-redirect") === "1"; sessionStorage.removeItem("rp-redirect"); } catch (x) {}
     if (!user) { showGate(store.get("rp-visitor") !== "1" || fromRedirect); if (fromRedirect) $("#gErr").textContent = "No se pudo completar el inicio de sesión en este navegador. Ábrela en Chrome o Safari y vuelve a intentarlo."; renderAll(); return; }
@@ -299,17 +332,20 @@ async function start(){
     // ¿Ya está vinculado?
     let me = null; try { const d = await F.getDoc(F.doc(S.db, "members", S.uid)); if (d.exists()) me = d.data(); } catch (e) {}
     if (me) S.members[S.uid] = me;
-    S.subs.push(F.onSnapshot(F.collection(S.db, "claims"), sn => { const c = {}; sn.docs.forEach(d => c[d.id] = d.data().uid); S.claims = c; }, () => {}));
+    S.subs.push(F.onSnapshot(F.collection(S.db, "claims"), sn => { const c = {}; sn.docs.forEach(d => c[d.id] = d.data().uid); S.claims = c; renderRequests(); }, () => {}));
     if (S.mister && !me) {
       try { const b = F.writeBatch(S.db); b.set(F.doc(S.db, "claims", "mister"), { uid: S.uid }); b.set(F.doc(S.db, "members", S.uid), { player: "mister", name: user.displayName || "", lastSeen: Date.now() }); await b.commit(); me = { player: "mister" }; S.members[S.uid] = me; } catch (e) {}
     }
     renderAll();
-    if (!me && !S.mister) { pickPlayer(); waitForMember(); return; }
+    if (!me && !S.mister) {
+      S.subs.push(F.onSnapshot(F.doc(S.db, "requests", S.uid), d => { S.myRequest = d.exists() ? d.data() : null; renderTop(); }, () => {}));
+      setTimeout(pickPlayer, 600); waitForMember(); return; }
+    if (S.mister) S.subs.push(F.onSnapshot(F.collection(S.db, "requests"), sn => { S.requests = sn.docs.map(d => ({ id: d.id, ...d.data() })); renderRequests(); renderTop(); }, () => {}));
     subscribeTeam();
   });
 }
 function waitForMember(){
-  const u = S.F.onSnapshot(S.F.doc(S.db, "members", S.uid), d => { if (d.exists()) { S.members[S.uid] = d.data(); u(); S.subs = S.subs.filter(x => x !== u); subscribeTeam(); } }, () => {});
+  const u = S.F.onSnapshot(S.F.doc(S.db, "members", S.uid), d => { if (d.exists()) { S.members[S.uid] = d.data(); S.myRequest = null; closeModal(); u(); S.subs = S.subs.filter(x => x !== u); subscribeTeam(); } }, () => {});
   S.subs.push(u);
 }
 function subscribeTeam(){

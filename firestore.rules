@@ -15,23 +15,55 @@ service cloud.firestore {
       return ['juan-romero','javier-adorna','julian-garcia','jorge-buzon','miguel-garcia','alejandro-chacon',
               'jorge-del-valle','carlos-la-casa','rafael-rueda','david-camino','alvaro-camino'];
     }
+    // Palabras que deben aparecer en el correo o en el nombre de Google de cada jugador
+    function pattern(slug) {
+      return {
+        'juan-romero': '.*(juan|romero).*',
+        'javier-adorna': '.*(javier|adorna).*',
+        'julian-garcia': '.*(julian|julián|garcia|garcía).*',
+        'jorge-buzon': '.*(jorge|buzon|buzón).*',
+        'miguel-garcia': '.*(miguel|garcia|garcía).*',
+        'alejandro-chacon': '.*(alejandro|alex|chacon|chacón).*',
+        'jorge-del-valle': '.*(jorge|valle).*',
+        'carlos-la-casa': '.*(carlos|lacasa|la casa).*',
+        'rafael-rueda': '.*(rafael|rafa|rueda).*',
+        'david-camino': '.*(david|camino).*',
+        'alvaro-camino': '.*(alvaro|álvaro|camino).*'
+      }[slug];
+    }
+    function accountMatches(slug) {
+      return request.auth.token.email.lower().matches(pattern(slug))
+        || request.auth.token.get('name', '').lower().matches(pattern(slug));
+    }
     function shortText(t) { return t is string && t.size() > 0 && t.size() <= 1000; }
 
     // Qué jugador ha elegido cada cuenta (un jugador = una cuenta)
     match /claims/{slug} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
-        && ((slug in players()) || (slug == 'mister' && isMister()));
+      allow create: if isMister()
+        || (signedIn() && request.resource.data.uid == request.auth.uid
+            && slug in players() && accountMatches(slug));
+      allow update: if isMister();
       allow delete: if isMister() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
     // Miembros del equipo y su última conexión (para "conectados ahora")
     match /members/{uid} {
       allow read: if isMember();
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if (isMister() || (signedIn() && request.auth.uid == uid))
         && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.player)).data.uid == uid;
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.player == resource.data.player;
+      allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // Solicitudes de cuentas cuyo correo no coincide con el jugador: las aprueba el míster
+    match /requests/{uid} {
+      allow read: if isMister() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.player in players()
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name == request.auth.token.get('name', '');
       allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
     }
 
