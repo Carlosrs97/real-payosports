@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Real Payosports</title>
+<meta name="description" content="Web oficial del Real Payosports, equipo de fútbol 7.">
+<meta name="theme-color" content="#050c3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Payosports">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="Real Payosports">
+<meta property="og:image" content="img/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="banner" id="banner" hidden></div>
+
+<header class="top"><div class="wrap">
+  <a class="brand" href="#inicio"><img src="img/escudo.png" alt="Escudo del Real Payosports"><b>Real Payosports</b></a>
+  <nav id="nav">
+    <a href="#inicio">Inicio</a><a href="#plantilla">Plantilla</a><a href="#tacticas">Tácticas</a><a href="#avisos">Avisos</a><a href="#vestuario">Chat del equipo</a><a href="#privado">Mensajes privados</a><a href="#equipacion">Equipación</a><a href="#liga">Liga</a><a href="#patrocinador">Patrocinador</a>
+  </nav>
+  <div class="tools"><button class="pill" id="online" type="button" hidden></button><button class="pill gold" id="install" type="button" aria-label="Descargar la app"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg><span>Descargar app</span></button><button class="who" id="who" type="button">Entrar</button></div>
+</div></header>
+
+<main>
+<section class="view" id="v-inicio">
+  <div class="band kit"><div class="wrap hero">
+    <div>
+      <h1>Real<br><span>Payosports</span></h1>
+      <p class="lead">Equipo de fútbol 7. Azul real, oro y corona en el pecho. Aquí está todo el club: plantilla, pizarra del míster, convocatorias y el vestuario en el móvil.</p>
+      <div class="chips"><span class="chip g">Fútbol 7</span><span class="chip">Temporada 2026/27</span><span class="chip">Liga: pendiente de inscripción</span></div>
+      <div class="cta"><a class="btn" href="#avisos">Ver convocatorias</a><button class="btn ghost" id="install2" type="button">Descargar la app</button></div>
+    </div>
+    <div class="crest"><img src="img/escudo.png" alt="Escudo: corona dorada sobre un rombo de franjas azules y doradas con una P"></div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <div class="head"><h2>El club de un vistazo</h2></div>
+    <div class="grid" id="glance"></div>
+  </div></div>
+</section>
+
+<section class="view" id="v-plantilla"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Plantilla</h2><p class="mute">11 jugadores y el míster. El punto verde indica quién está conectado ahora mismo.</p></div></div>
+  <div class="card mister" id="misterCard"></div>
+  <div class="squad" id="squad"></div>
+</div></div></section>
+
+<section class="view" id="v-tacticas"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Pizarra táctica</h2><p class="mute">Elige el sistema, coloca a cada jugador y arrastra las fichas. Todos pueden probar; solo el míster guarda las tácticas para el equipo.</p></div></div>
+  <div class="board">
+    <svg class="pitch" id="pitch" viewBox="0 0 400 600" role="img" aria-label="Campo de fútbol 7 con las fichas del equipo"></svg>
+    <div>
+      <label class="f">Sistema (portero + 6)</label>
+      <div class="seg" id="forms"></div>
+      <label class="f">Quién juega en cada puesto</label>
+      <div class="asg" id="asg"></div>
+      <div id="saveBox">
+        <label class="f" for="tName">Nombre de la táctica</label>
+        <input type="text" id="tName" maxlength="60" placeholder="Ej.: Presión alta">
+        <label class="f" for="tNotes">Indicaciones para los jugadores</label>
+        <textarea id="tNotes" maxlength="2000" placeholder="Salida de balón, presión, balón parado…"></textarea>
+        <div class="row" style="margin-top:12px"><button class="btn blue" id="tSave" type="button">Guardar táctica</button><button class="btn ghost sm" id="tReset" type="button">Recolocar fichas</button></div>
+      </div>
+      <h3 style="margin-top:26px">Tácticas del equipo</h3>
+      <div class="saved" id="saved"></div>
+    </div>
+  </div>
+</div></div></section>
+
+<section class="view" id="v-avisos"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Convocatorias y avisos</h2><p class="mute">Partidos, entrenamientos y comunicados del míster. Confirma si vas con un toque.</p></div></div>
+  <div class="card" id="avForm" hidden>
+    <h3>Nuevo aviso</h3>
+    <div class="seg" id="avType" style="margin-top:10px"><button type="button" class="on" data-t="Convocatoria">Convocatoria</button><button type="button" data-t="Entrenamiento">Entrenamiento</button><button type="button" data-t="Aviso">Aviso</button></div>
+    <label class="f" for="avTitle">Título</label><input type="text" id="avTitle" maxlength="80" placeholder="Ej.: Amistoso contra…">
+    <div class="grid" style="gap:12px"><div><label class="f" for="avDate">Fecha y hora</label><input type="datetime-local" id="avDate"></div><div><label class="f" for="avPlace">Lugar</label><input type="text" id="avPlace" maxlength="80"></div></div>
+    <label class="f" for="avText">Mensaje</label><textarea id="avText" maxlength="2000"></textarea>
+    <div class="row" style="margin-top:12px"><button class="btn blue" id="avSend" type="button">Publicar aviso</button></div>
+  </div>
+  <div class="av" id="avList" style="margin-top:18px"></div>
+</div></div></section>
+
+<section class="view" id="v-vestuario"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Chat del equipo</h2><p class="mute">El vestuario: todos los jugadores y el míster.</p></div></div>
+  <div class="chat"><div class="msgs" id="gMsgs"></div>
+    <form class="send" id="gForm"><input type="text" id="gIn" maxlength="1000" placeholder="Escribe al equipo…" autocomplete="off"><button class="btn" type="submit">Enviar</button></form></div>
+</div></div></section>
+
+<section class="view" id="v-privado"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Mensajes privados</h2><p class="mute" id="dmSub">Conversación privada entre el míster y cada jugador. Nadie más la ve.</p></div></div>
+  <div class="dm" id="dmWrap"><div class="list" id="dmList"></div>
+    <div class="chat"><div class="msgs" id="dMsgs"></div>
+      <form class="send" id="dForm"><input type="text" id="dIn" maxlength="1000" placeholder="Mensaje privado…" autocomplete="off"><button class="btn" type="submit">Enviar</button></form></div></div>
+</div></div></section>
+
+<section class="view" id="v-equipacion">
+  <div class="band"><div class="wrap">
+    <div class="head"><div><h2>Equipación 2026/27</h2><p class="mute">Diseño final de la primera equipación, delante y detrás.</p></div></div>
+    <div class="kitgrid">
+      <div class="shot"><img src="img/diseno-final.jpg" alt="Camiseta azul con franjas diagonales y ribetes dorados; delante escudo y Academia Hilcode, detrás ROMERO 10"></div>
+      <div class="card">
+        <h3>Colores del club</h3>
+        <div class="sw"><div><i style="background:#1640d6"></i>Azul real</div><div><i style="background:#0a1660"></i>Azul marino</div><div><i style="background:#f5c518"></i>Oro</div><div><i style="background:#fff"></i>Blanco</div></div>
+        <h3 style="margin-top:14px">Delante</h3>
+        <ul class="det"><li>Franjas diagonales en azul real y marino con hilos dorados.</li><li>Cuello de pico marino con ribete dorado.</li><li>Escudo en el pecho izquierdo.</li><li>Patrocinador Academia Hilcode en el centro del pecho.</li></ul>
+        <h3 style="margin-top:14px">Detrás</h3>
+        <ul class="det"><li>Nombre y dorsal en blanco con perfil marino.</li><li>Pequeñas coronas en la base del dorsal.</li></ul>
+        <h3 style="margin-top:14px">Mangas</h3>
+        <ul class="det"><li>Raglán marino, puños con franjas oro y blanco.</li></ul>
+      </div>
+    </div>
+  </div></div>
+  <div class="band" style="padding-top:0"><div class="wrap">
+    <div class="card" style="max-width:520px"><h3>El escudo</h3><p class="mute small">Corona dorada con piedras azules sobre un rombo a franjas azul y oro, y la P del club en el centro.</p><div class="plain" style="margin-top:10px;display:grid;place-items:center"><img src="img/escudo.png" alt="Escudo del Real Payosports" style="max-width:280px"></div></div>
+  </div></div>
+</section>
+
+<section class="view" id="v-liga"><div class="band"><div class="wrap">
+  <div class="head"><div><h2>Liga</h2><p class="mute">Todavía no estamos inscritos en ninguna liga. Cuando entremos, aquí saldrán la clasificación, el calendario y los resultados.</p></div></div>
+  <div class="grid">
+    <div class="card lock"><h3>Clasificación</h3><p class="mute small">Puntos, partidos y diferencia de goles.</p><div class="ghostrow"></div><div class="ghostrow" style="width:80%"></div><div class="ghostrow" style="width:60%"></div></div>
+    <div class="card lock"><h3>Calendario</h3><p class="mute small">Jornadas, rivales, campos y horarios.</p><div class="ghostrow"></div><div class="ghostrow" style="width:70%"></div></div>
+    <div class="card lock"><h3>Resultados</h3><p class="mute small">Marcadores y crónicas de cada jornada.</p><div class="ghostrow"></div><div class="ghostrow" style="width:50%"></div></div>
+    <div class="card lock"><h3>Goleadores</h3><p class="mute small">Goles, asistencias y tarjetas del equipo.</p><div class="ghostrow"></div><div class="ghostrow" style="width:65%"></div></div>
+  </div>
+</div></div></section>
+
+<section class="view" id="v-patrocinador">
+  <div class="band kit"><div class="wrap spon">
+    <div class="logo"><img src="img/hilcode.webp" alt="Logo de Academia Hilcode"></div>
+    <div><span class="chip g">Patrocinador principal</span><h2 style="margin-top:12px">Academia Hilcode</h2>
+      <p style="color:#dfe5ff;font-size:18px">Academia Hilcode es el patrocinador principal del Real Payosports y su logo va en el centro del pecho de nuestra camiseta. Gracias por apoyar al equipo desde el primer día.</p>
+      <div class="cta"><a class="btn" href="#equipacion">Ver la camiseta</a></div></div>
+  </div></div>
+</section>
+</main>
+
+<footer class="band" style="padding-block:24px"><div class="wrap">
+  <div class="row"><img src="img/escudo.png" alt=""><div><b style="font:600 24px Teko,sans-serif;color:#fff">Real Payosports</b><div class="small">Fútbol 7 · Míster: Carlos Rojas</div></div></div>
+  <div class="small">Patrocinado por <b style="color:var(--gold)">Academia Hilcode</b></div>
+</div></footer>
+
+<div class="ov" id="ov"><div class="modal" id="modal"></div></div>
+
+
+<div class="gate kit" id="gate"><div class="box">
+  <img src="img/escudo.png" alt="Escudo del Real Payosports">
+  <h1>Real Payosports</h1>
+  <p style="font-size:18px;color:#dfe5ff">¿Eres jugador del equipo?</p>
+  <div class="opts">
+    <button class="gbtn" id="gYes" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sí, soy jugador · Entrar con Google</button>
+    <button class="btn ghost" id="gNo" type="button" style="color:#fff">No, solo quiero ver la web</button>
+  </div>
+  <p class="err" id="gErr" style="color:#ffb4b4"></p>
+</div></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

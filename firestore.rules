@@ -1,0 +1,76 @@
+rules_version = '2';
+// Reglas de seguridad del Real Payosports.
+// El correo de isMister() es el de la cuenta de Google del míster (el mismo que en firebase-config.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMister() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == 'carlosrojasserrano06@gmail.com';
+    }
+    function isMember() {
+      return signedIn() && (isMister() || exists(/databases/$(database)/documents/members/$(request.auth.uid)));
+    }
+    function players() {
+      return ['juan-romero','javier-adorna','julian-garcia','jorge-buzon','miguel-garcia','alejandro-chacon',
+              'jorge-del-valle','carlos-la-casa','rafael-rueda','david-camino','alvaro-camino'];
+    }
+    function shortText(t) { return t is string && t.size() > 0 && t.size() <= 1000; }
+
+    // Qué jugador ha elegido cada cuenta (un jugador = una cuenta)
+    match /claims/{slug} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && ((slug in players()) || (slug == 'mister' && isMister()));
+      allow delete: if isMister() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Miembros del equipo y su última conexión (para "conectados ahora")
+    match /members/{uid} {
+      allow read: if isMember();
+      allow create: if signedIn() && request.auth.uid == uid
+        && getAfter(/databases/$(database)/documents/claims/$(request.resource.data.player)).data.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.player == resource.data.player;
+      allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // Fichas de la plantilla: las ve todo el mundo, solo las edita el míster
+    match /plantilla/{slug} {
+      allow read: if true;
+      allow write: if isMister();
+    }
+
+    match /tactics/{id} {
+      allow read: if isMember();
+      allow write: if isMister();
+    }
+
+    match /avisos/{id} {
+      allow read: if isMember();
+      allow write: if isMister();
+    }
+
+    // Confirmaciones de asistencia: cada uno escribe la suya
+    match /rsvp/{uid} {
+      allow read: if isMember();
+      allow write: if isMember() && request.auth.uid == uid;
+    }
+
+    // Chat del vestuario
+    match /chat/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.from == request.auth.uid
+        && shortText(request.resource.data.text);
+      allow delete: if isMister();
+    }
+
+    // Mensajes privados: solo el jugador dueño del hilo y el míster
+    match /dm/{pid}/msgs/{id} {
+      allow read: if isMister() || (isMember() && request.auth.uid == pid);
+      allow create: if (isMister() || (isMember() && request.auth.uid == pid))
+        && request.resource.data.from == request.auth.uid && shortText(request.resource.data.text);
+      allow delete: if isMister();
+    }
+  }
+}
