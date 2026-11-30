@@ -138,7 +138,7 @@ ul.det{padding-left:1.1em;margin:.4em 0}ul.det li{margin:.3em 0}
 .ghostrow{height:12px;border-radius:6px;background:var(--soft);margin:10px 0}
 /* sponsor */
 .spon{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
-.spon .logo{background:#000;border-radius:16px;padding:clamp(20px,4vw,44px)}
+.spon .logo{display:block;background:#000;border-radius:16px;padding:clamp(20px,4vw,44px)}
 .spon .logo img{width:100%;display:block}
 @media(max-width:760px){.spon{grid-template-columns:1fr}}
 footer{background:var(--deep);color:#cfd7ff;border-top:3px solid var(--gold)}
