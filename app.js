@@ -44,11 +44,15 @@ const nameOfUid = u => S.members[u] ? pname(S.members[u].player) : "Alguien";
 const isOnline = u => { const m = S.members[u]; return !!m && typeof m.lastSeen === "number" && Date.now() - m.lastSeen < ONLINE_MS; };
 
 /* ---------------- rutas ---------------- */
+let currentView = null;
 function route(){
   const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : "inicio";
-  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  const changed = v !== currentView; currentView = v;
   document.querySelectorAll("#nav a").forEach(a => { const k = a.getAttribute("href").slice(1); a.classList.toggle("on", k === v); a.classList.toggle("lockn", PRIVATE.includes(k) && !isMember()); });
-  const a = $("#nav a.on"); a && a.scrollIntoView({ block:"nearest", inline:"center" }); window.scrollTo(0,0);
+  if (!changed) return; // solo se actualizan los candados: no se mueve la página
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  const a = $("#nav a.on"); const nav = $("#nav"); if (a && nav) nav.scrollTo({ left: a.offsetLeft - (nav.clientWidth - a.clientWidth) / 2, behavior: "smooth" });
+  window.scrollTo(0,0);
   if (v === "vestuario") scrollEnd("#gMsgs"); if (v === "privado") scrollEnd("#dMsgs");
 }
 addEventListener("hashchange", route);
