@@ -15,26 +15,6 @@ service cloud.firestore {
       return ['juan-romero','javier-adorna','julian-garcia','jorge-buzon','miguel-garcia','alejandro-chacon',
               'jorge-del-valle','carlos-la-casa','rafael-rueda','david-camino','alvaro-camino'];
     }
-    // Palabras que deben aparecer en el correo o en el nombre de Google de cada jugador
-    function pattern(slug) {
-      return {
-        'juan-romero': '.*(juan|romero).*',
-        'javier-adorna': '.*(javier|adorna).*',
-        'julian-garcia': '.*(julian|julián|garcia|garcía|yuli).*',
-        'jorge-buzon': '.*(jorge|buzon|buzón).*',
-        'miguel-garcia': '.*(miguel|garcia|garcía).*',
-        'alejandro-chacon': '.*(alejandro|alex|chacon|chacón).*',
-        'jorge-del-valle': '.*(jorge|valle).*',
-        'carlos-la-casa': '.*(carlos|lacasa|la casa).*',
-        'rafael-rueda': '.*(rafael|rafa|rueda).*',
-        'david-camino': '.*(david|camino).*',
-        'alvaro-camino': '.*(alvaro|álvaro|camino).*'
-      }[slug];
-    }
-    function accountMatches(slug) {
-      return request.auth.token.email.lower().matches(pattern(slug))
-        || request.auth.token.get('name', '').lower().matches(pattern(slug));
-    }
     function shortText(t) { return t is string && t.size() > 0 && t.size() <= 1000; }
 
     // Qué jugador ha elegido cada cuenta (un jugador = una cuenta)
@@ -42,7 +22,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isMister()
         || (signedIn() && request.resource.data.uid == request.auth.uid
-            && slug in players() && accountMatches(slug));
+            && slug in players());
       // Una cuenta vinculada solo la puede liberar su propio dueño
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }

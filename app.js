@@ -23,10 +23,6 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const ini = n => { const w = n.split(" "); return w[0][0] + w[w.length-1][0]; };
 const pname = s => s === "mister" ? "Carlos Rojas" : (PLAYERS.find(p => p[0] === s) || [,"Jugador"])[1];
 const short = s => { const w = pname(s).split(" "); const dup = PLAYERS.filter(p => p[1].split(" ")[0] === w[0]).length > 1; return dup && w[1] ? w[0] + " " + w[1][0] + "." : w[0]; };
-// Palabras que deben aparecer en el correo o en el nombre de la cuenta de Google de cada jugador
-const TOKENS = { "juan-romero":["juan","romero"], "javier-adorna":["javier","adorna"], "julian-garcia":["julian","garcia","yuli"], "jorge-buzon":["jorge","buzon"], "miguel-garcia":["miguel","garcia"], "alejandro-chacon":["alejandro","alex","chacon"], "jorge-del-valle":["jorge","valle"], "carlos-la-casa":["carlos","lacasa","la casa"], "rafael-rueda":["rafael","rafa","rueda"], "david-camino":["david","camino"], "alvaro-camino":["alvaro","camino"] };
-const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const accountMatches = slug => { const hay = norm(S.user?.email) + " " + norm(S.user?.displayName); return (TOKENS[slug] || []).some(t => hay.includes(t)); };
 const dorsalOf = s => { if (s === "mister") return -1; const d = parseInt((S.roster[s] || {}).dorsal, 10); return isNaN(d) ? Infinity : d; };
 const byDorsal = (a, b) => dorsalOf(a) - dorsalOf(b) || PLAYERS.findIndex(p => p[0] === a) - PLAYERS.findIndex(p => p[0] === b);
 const sortedPlayers = () => [...PLAYERS].sort((a, b) => byDorsal(a[0], b[0]));
@@ -183,19 +179,12 @@ function pickPlayer(){
   <button class="btn ghost sm" type="button" data-close style="margin-top:6px">Ahora no</button>`);
   document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", async () => {
     const slug = b.dataset.pick;
-    if (!accountMatches(slug)) {
-      openModal(`<h3>¿Seguro que eres ${esc(pname(slug))}?</h3><p>Tu cuenta de Google (<b>${esc(S.user.email || "")}</b>) no se parece a ese nombre. Para evitar suplantaciones, el míster tiene que aprobarlo.</p>
-      <p class="mute small" id="rqMsg"></p><div class="row" style="margin-top:14px"><button class="btn" id="rqSend" type="button">Pedir aprobación al míster</button><button class="btn ghost" id="rqBack" type="button">Elegir otro</button></div>`);
-      $("#rqBack").addEventListener("click", pickPlayer);
-      $("#rqSend").addEventListener("click", async () => { try { await S.F.setDoc(S.F.doc(S.db, "requests", S.uid), { player: slug, email: S.user.email || "", name: S.user.displayName || "", ts: Date.now() });
-        S.myRequest = { player: slug }; renderTop(); pickPlayer(); } catch (e) { $("#rqMsg").textContent = "No se pudo enviar la solicitud."; } });
-      return; }
     $("#pkMsg").textContent = "Guardando…";
     try { const bt = S.F.writeBatch(S.db);
       bt.set(S.F.doc(S.db, "claims", slug), { uid: S.uid });
       bt.set(S.F.doc(S.db, "members", S.uid), { player: slug, name: S.user.displayName || "", lastSeen: Date.now() });
       await bt.commit(); closeModal(); }
-    catch (e) { $("#pkMsg").textContent = "No se pudo: ese jugador ya está elegido o tu cuenta no coincide. Avisa al míster."; }
+    catch (e) { $("#pkMsg").textContent = "No se pudo: ese jugador ya está elegido por otra cuenta."; }
   }));
 }
 
