@@ -37,7 +37,7 @@ const mySlug = () => S.mister ? "mister" : (S.members[S.uid]?.player || null);
 const isMember = () => !!S.uid && (S.mister || !!S.members[S.uid]);
 const uidOf = slug => Object.keys(S.members).find(u => S.members[u].player === slug);
 const nameOfUid = u => S.members[u] ? pname(S.members[u].player) : "Alguien";
-const isOnline = u => { const m = S.members[u]; return !!m && typeof m.lastSeen === "number" && Date.now() - m.lastSeen < ONLINE_MS; };
+const isOnline = u => { if (u && u === S.uid && isMember() && document.visibilityState === "visible") return true; const m = S.members[u]; return !!m && typeof m.lastSeen === "number" && Date.now() - m.lastSeen < ONLINE_MS; };
 
 /* ---------------- rutas ---------------- */
 let currentView = null;
