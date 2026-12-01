@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG, MISTER_EMAIL } from "./firebase-config.js";
+import { FIREBASE_CONFIG, MISTER_EMAIL, AVISOS_MAIL_URL } from "./firebase-config.js";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
 const PLAYERS = [["juan-romero","Juan Romero"],["javier-adorna","Javier Adorna"],["julian-garcia","Julián García"],["jorge-buzon","Jorge Buzón"],["miguel-garcia","Miguel García"],["alejandro-chacon","Alejandro Chacón"],["jorge-del-valle","Jorge Del Valle"],["carlos-la-casa","Carlos La Casa"],["rafael-rueda","Rafael Rueda"],["david-camino","David Camino"],["alvaro-camino","Álvaro Camino"]];
@@ -149,7 +149,7 @@ $("#who").addEventListener("click", () => {
   <div class="row" style="margin-top:14px"><button class="btn ghost" id="out" type="button">Cerrar sesión</button><button class="btn" data-close type="button">Cerrar</button></div>`);
   const un = $("#unlink"); un && un.addEventListener("click", async () => {
     if (un.dataset.sure !== "1") { un.dataset.sure = "1"; un.textContent = "Pulsa otra vez para confirmar"; return; }
-    const slug = mySlug(); try { const b = S.F.writeBatch(S.db); b.delete(S.F.doc(S.db, "claims", slug)); b.delete(S.F.doc(S.db, "members", S.uid)); await b.commit();
+    const slug = mySlug(); try { const b = S.F.writeBatch(S.db); b.delete(S.F.doc(S.db, "claims", slug)); b.delete(S.F.doc(S.db, "members", S.uid)); b.delete(S.F.doc(S.db, "emails", S.uid)); await b.commit();
       closeModal(); location.reload(); } catch (e) { $("#unMsg").textContent = "No se pudo desvincular."; } });
   $("#out").addEventListener("click", async () => { await goOffline(); await S.A.signOut(S.auth); closeModal(); });
 });
@@ -273,8 +273,17 @@ $("#saved").addEventListener("click", async e => { const l = e.target.closest("[
 /* ---------------- avisos ---------------- */
 $("#avType").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; S.avType = b.dataset.t; document.querySelectorAll("#avType button").forEach(x => x.classList.toggle("on", x === b)); });
 $("#avSend").addEventListener("click", async () => { const t = $("#avTitle").value.trim(); if (!t) { $("#avTitle").focus(); return; }
-  try { await S.F.addDoc(S.F.collection(S.db, "avisos"), { tipo: S.avType, titulo: t.slice(0,80), fecha: $("#avDate").value || "", lugar: $("#avPlace").value.slice(0,80), texto: $("#avText").value.slice(0,2000), ts: Date.now() });
-    ["#avTitle","#avDate","#avPlace","#avText"].forEach(s => $(s).value = ""); } catch (e) { $("#avTitle").placeholder = "No se pudo publicar"; } });
+  const st = $("#avStatus"); const mail = $("#avMail").checked; st.textContent = "Publicando…";
+  let ref; try { ref = await S.F.addDoc(S.F.collection(S.db, "avisos"), { tipo: S.avType, titulo: t.slice(0,80), fecha: $("#avDate").value || "", lugar: $("#avPlace").value.slice(0,80), texto: $("#avText").value.slice(0,2000), ts: Date.now() });
+    ["#avTitle","#avDate","#avPlace","#avText"].forEach(s => $(s).value = ""); } catch (e) { st.textContent = "No se pudo publicar el aviso."; return; }
+  if (!mail) { st.textContent = "Aviso publicado."; return; }
+  st.textContent = "Aviso publicado. Enviando correos…"; st.textContent = await sendAvisoMail(ref.id); });
+async function sendAvisoMail(id){
+  if (!AVISOS_MAIL_URL) return "Aviso publicado (el envío de correos no está configurado).";
+  try { const r = await fetch(AVISOS_MAIL_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ id }) });
+    const j = await r.json(); if (j.ok) return `Aviso publicado y enviado por correo a ${j.sent} jugador${j.sent === 1 ? "" : "es"}.`; return "Aviso publicado, pero el correo no salió: " + (j.error || "error"); }
+  catch (e) { return "Aviso publicado, pero no se pudo contactar con el envío de correos."; }
+}
 function renderAvisos(){
   $("#avForm").hidden = !S.mister;
   if (!isMember()) { $("#avList").innerHTML = `<div class="card">${lockHtml("Las convocatorias y avisos del míster solo los ven los jugadores.")}</div>`; return; }
@@ -289,11 +298,12 @@ function renderAvisos(){
     <h3 style="margin-top:6px">${esc(a.titulo)}</h3>${ok ? `<p class="mute small" style="text-transform:capitalize">${esc(fmt(d,{weekday:"long",day:"numeric",month:"long"}))}</p>` : ""}${a.texto ? `<p style="white-space:pre-wrap">${esc(a.texto)}</p>` : ""}
     ${ask ? `<div class="rs">${!S.mister ? `<button class="btn sm ghost si ${mine[a.id] === "si" ? "on" : ""}" data-r="si" data-id="${esc(a.id)}" type="button">Voy</button><button class="btn sm ghost no ${mine[a.id] === "no" ? "on" : ""}" data-r="no" data-id="${esc(a.id)}" type="button">No puedo</button>` : ""}
       <span class="small"><b>${yes.length}</b> van${yes.length ? ": " + esc(yes.join(", ")) : ""}${no.length ? ` · <b>${no.length}</b> no: ${esc(no.join(", "))}` : ""}</span></div>` : ""}
-    ${S.mister ? `<div style="margin-top:8px"><button class="btn sm ghost" data-avdel="${esc(a.id)}" type="button">Borrar</button></div>` : ""}</div></article>`; }).join("");
+    ${S.mister ? `<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-avdel="${esc(a.id)}" type="button">Borrar</button>${a.emailed ? `<span class="small mute">Enviado por correo${typeof a.emailedTo === "number" ? " a " + a.emailedTo : ""}</span>` : `<button class="btn sm ghost" data-avmail="${esc(a.id)}" type="button">Enviar por correo</button>`}</div>` : ""}</div></article>`; }).join("");
 }
 $("#avList").addEventListener("click", async e => { const r = e.target.closest("[data-r]"), d = e.target.closest("[data-avdel]");
   if (r && isMember()) { const cur = { ...(S.rsvp[S.uid] || {}) }; cur[r.dataset.id] = r.dataset.r; try { await S.F.setDoc(S.F.doc(S.db, "rsvp", S.uid), { answers: cur }); } catch (err) {} }
-  if (d) { try { await S.F.deleteDoc(S.F.doc(S.db, "avisos", d.dataset.avdel)); } catch (err) {} } });
+  if (d) { try { await S.F.deleteDoc(S.F.doc(S.db, "avisos", d.dataset.avdel)); } catch (err) {} }
+  const m = e.target.closest("[data-avmail]"); if (m && S.mister) { m.disabled = true; m.textContent = "Enviando…"; const msg = await sendAvisoMail(m.dataset.avmail); m.replaceWith(Object.assign(document.createElement("span"), { className: "small mute", textContent: msg })); } });
 
 /* ---------------- chats ---------------- */
 function bubbles(list, el, emptyTxt, showBy){
@@ -385,6 +395,12 @@ function waitForMember(){
   const u = S.F.onSnapshot(S.F.doc(S.db, "members", S.uid), d => { if (d.exists()) { S.members[S.uid] = d.data(); S.myRequest = null; closeModal(); u(); S.subs = S.subs.filter(x => x !== u); subscribeTeam(); } }, () => {});
   S.subs.push(u);
 }
+async function saveEmail(){
+  const slug = mySlug(); if (!slug || slug === "mister" || !S.user?.email) return;
+  const want = { email: S.user.email, player: slug, name: S.user.displayName || "" };
+  try { const ref = S.F.doc(S.db, "emails", S.uid); const cur = await S.F.getDoc(ref);
+    if (!cur.exists() || JSON.stringify(cur.data()) !== JSON.stringify(want)) await S.F.setDoc(ref, want); } catch (e) {}
+}
 function subscribeTeam(){
   const F = S.F, db = S.db; const docs = sn => sn.docs.map(d => ({ id: d.id, ...d.data() }));
   const on = (q, fn) => S.subs.push(F.onSnapshot(q, fn, () => {}));
@@ -394,7 +410,7 @@ function subscribeTeam(){
   on(F.query(F.collection(db, "tactics"), F.orderBy("ts","desc"), F.limit(100)), sn => { S.tactics = docs(sn); renderTactics(); renderGlance(); });
   on(F.query(F.collection(db, "chat"), F.orderBy("ts","desc"), F.limit(150)), sn => { S.chat = docs(sn).reverse(); renderGroup(); });
   if (!S.mister) openDm(S.uid);
-  beat(); renderAll();
+  saveEmail(); beat(); renderAll();
 }
 
 pos = layout(form); renderForms(); renderAsg(); drawPitch(); syncInstall(); renderAll();

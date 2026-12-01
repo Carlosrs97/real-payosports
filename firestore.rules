@@ -87,6 +87,15 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['foto', 'puede', 'fav']) && validOwn();
     }
 
+    // Correos de los jugadores para enviarles los avisos: solo los ve el míster
+    match /emails/{uid} {
+      allow read: if isMister();
+      allow create, update: if isMember() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['email', 'player', 'name']);
+      allow delete: if isMister() || (signedIn() && request.auth.uid == uid);
+    }
+
     match /tactics/{id} {
       allow read: if isMember();
       allow write: if isMister();

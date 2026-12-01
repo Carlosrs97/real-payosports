@@ -12,3 +12,6 @@ export const FIREBASE_CONFIG = {
 // Correo de Google del míster (Carlos Rojas). Quien entre con este correo tiene permisos de míster.
 // Debe ser el mismo que en firestore.rules.
 export const MISTER_EMAIL = "carlosrojasserrano06@gmail.com";
+
+// Dirección del script de Google que envía los avisos por correo (desde la cuenta del míster).
+export const AVISOS_MAIL_URL = "";

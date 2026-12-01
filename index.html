@@ -84,7 +84,8 @@
     <label class="f" for="avTitle">Título</label><input type="text" id="avTitle" maxlength="80" placeholder="Ej.: Amistoso contra…">
     <div class="grid" style="gap:12px"><div><label class="f" for="avDate">Fecha y hora</label><input type="datetime-local" id="avDate"></div><div><label class="f" for="avPlace">Lugar</label><input type="text" id="avPlace" maxlength="80"></div></div>
     <label class="f" for="avText">Mensaje</label><textarea id="avText" maxlength="2000"></textarea>
-    <div class="row" style="margin-top:12px"><button class="btn blue" id="avSend" type="button">Publicar aviso</button></div>
+    <label class="row small" style="margin-top:12px;cursor:pointer"><input type="checkbox" id="avMail" checked style="width:20px;height:20px"> Enviar también por correo a los jugadores</label>
+    <div class="row" style="margin-top:12px"><button class="btn blue" id="avSend" type="button">Publicar aviso</button><span class="small mute" id="avStatus" role="status"></span></div>
   </div>
   <div class="av" id="avList" style="margin-top:18px"></div>
 </div></div></section>
