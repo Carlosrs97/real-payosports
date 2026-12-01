@@ -20,7 +20,7 @@ service cloud.firestore {
       return {
         'juan-romero': '.*(juan|romero).*',
         'javier-adorna': '.*(javier|adorna).*',
-        'julian-garcia': '.*(julian|julián|garcia|garcía).*',
+        'julian-garcia': '.*(julian|julián|garcia|garcía|yuli).*',
         'jorge-buzon': '.*(jorge|buzon|buzón).*',
         'miguel-garcia': '.*(miguel|garcia|garcía).*',
         'alejandro-chacon': '.*(alejandro|alex|chacon|chacón).*',

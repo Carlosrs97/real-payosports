@@ -24,7 +24,7 @@ const ini = n => { const w = n.split(" "); return w[0][0] + w[w.length-1][0]; };
 const pname = s => s === "mister" ? "Carlos Rojas" : (PLAYERS.find(p => p[0] === s) || [,"Jugador"])[1];
 const short = s => { const w = pname(s).split(" "); const dup = PLAYERS.filter(p => p[1].split(" ")[0] === w[0]).length > 1; return dup && w[1] ? w[0] + " " + w[1][0] + "." : w[0]; };
 // Palabras que deben aparecer en el correo o en el nombre de la cuenta de Google de cada jugador
-const TOKENS = { "juan-romero":["juan","romero"], "javier-adorna":["javier","adorna"], "julian-garcia":["julian","garcia"], "jorge-buzon":["jorge","buzon"], "miguel-garcia":["miguel","garcia"], "alejandro-chacon":["alejandro","alex","chacon"], "jorge-del-valle":["jorge","valle"], "carlos-la-casa":["carlos","lacasa","la casa"], "rafael-rueda":["rafael","rafa","rueda"], "david-camino":["david","camino"], "alvaro-camino":["alvaro","camino"] };
+const TOKENS = { "juan-romero":["juan","romero"], "javier-adorna":["javier","adorna"], "julian-garcia":["julian","garcia","yuli"], "jorge-buzon":["jorge","buzon"], "miguel-garcia":["miguel","garcia"], "alejandro-chacon":["alejandro","alex","chacon"], "jorge-del-valle":["jorge","valle"], "carlos-la-casa":["carlos","lacasa","la casa"], "rafael-rueda":["rafael","rafa","rueda"], "david-camino":["david","camino"], "alvaro-camino":["alvaro","camino"] };
 const norm = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const accountMatches = slug => { const hay = norm(S.user?.email) + " " + norm(S.user?.displayName); return (TOKENS[slug] || []).some(t => hay.includes(t)); };
 const dorsalOf = s => { if (s === "mister") return -1; const d = parseInt((S.roster[s] || {}).dorsal, 10); return isNaN(d) ? Infinity : d; };
