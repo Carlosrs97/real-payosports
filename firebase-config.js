@@ -14,4 +14,4 @@ export const FIREBASE_CONFIG = {
 export const MISTER_EMAIL = "carlosrojasserrano06@gmail.com";
 
 // Dirección del script de Google que envía los avisos por correo (desde la cuenta del míster).
-export const AVISOS_MAIL_URL = "";
+export const AVISOS_MAIL_URL = "https://script.google.com/macros/s/AKfycbyVDDYoYfrYrOGZxNIhCuX33qDvdwDbLGX9xUiDxYMDkdSenDagRgt3LcYJso44oI06cA/exec";

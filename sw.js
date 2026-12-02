@@ -1,5 +1,5 @@
 // Service worker: permite instalar la app y abrirla aunque falle la conexión.
-const CACHE = "payosports-v15";
+const CACHE = "payosports-v16";
 const SHELL = ["./", "./index.html", "./css/style.css", "./app.js", "./firebase-config.js", "./manifest.webmanifest",
   "./img/escudo.png", "./img/diseno-final.jpg", "./img/hilcode.webp", "./img/icon-192.png", "./img/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
