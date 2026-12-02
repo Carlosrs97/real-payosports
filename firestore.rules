@@ -13,7 +13,7 @@ service cloud.firestore {
     }
     function players() {
       return ['juan-romero','javier-adorna','julian-garcia','jorge-buzon','miguel-garcia','alejandro-chacon',
-              'jorge-del-valle','carlos-la-casa','rafael-rueda','david-camino','alvaro-camino'];
+              'jorge-del-valle','carlos-la-casa','rafael-rueda','david-camino','alvaro-camino','mario-perez'];
     }
     function shortText(t) { return t is string && t.size() > 0 && t.size() <= 1000; }
 

@@ -1,7 +1,7 @@
 import { FIREBASE_CONFIG, MISTER_EMAIL, AVISOS_MAIL_URL } from "./firebase-config.js";
 
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
-const PLAYERS = [["juan-romero","Juan Romero"],["javier-adorna","Javier Adorna"],["julian-garcia","Julián García"],["jorge-buzon","Jorge Buzón"],["miguel-garcia","Miguel García"],["alejandro-chacon","Alejandro Chacón"],["jorge-del-valle","Jorge Del Valle"],["carlos-la-casa","Carlos La Casa"],["rafael-rueda","Rafael Rueda"],["david-camino","David Camino"],["alvaro-camino","Álvaro Camino"]];
+const PLAYERS = [["juan-romero","Juan Romero"],["javier-adorna","Javier Adorna"],["julian-garcia","Julián García"],["jorge-buzon","Jorge Buzón"],["miguel-garcia","Miguel García"],["alejandro-chacon","Alejandro Chacón"],["jorge-del-valle","Jorge Del Valle"],["carlos-la-casa","Carlos La Casa"],["rafael-rueda","Rafael Rueda"],["david-camino","David Camino"],["alvaro-camino","Álvaro Camino"],["mario-perez","Mario Pérez"]];
 // Posiciones de fútbol 7
 const POSF7 = [["POR","Portero"],["DFC","Defensa central (cierre)"],["LD","Lateral derecho"],["LI","Lateral izquierdo"],["MCD","Pivote"],["MC","Mediocentro"],["MD","Banda derecha"],["MI","Banda izquierda"],["MP","Mediapunta"],["DC","Delantero centro"]];
 const POS = POSF7.map(p => p[1]);
@@ -70,7 +70,7 @@ function renderGlance(){
   const on = Object.keys(S.members).filter(isOnline).length;
   $("#glance").innerHTML = `
   <a class="card link" href="#avisos"><h3>Próximo evento</h3><p>${nx}</p></a>
-  <a class="card link" href="#plantilla"><h3>Plantilla</h3><p><b style="font:700 40px/1 Teko">11</b> jugadores + míster</p><p class="mute small">${isMember() ? on + " conectados ahora" : "Míster: Carlos Rojas"}</p></a>
+  <a class="card link" href="#plantilla"><h3>Plantilla</h3><p><b style="font:700 40px/1 Teko">${PLAYERS.length}</b> jugadores + míster</p><p class="mute small">${isMember() ? on + " conectados ahora" : "Míster: Carlos Rojas"}</p></a>
   <a class="card link" href="#tacticas"><h3>Pizarra táctica</h3><p class="mute">${isMember() && S.tactics.length ? S.tactics.length + " tácticas guardadas por el míster" : "Sistemas de fútbol 7 para preparar cada partido"}</p></a>
   <a class="card link" href="#equipacion"><h3>Equipación</h3><p class="mute">Azul real con diagonales y ribetes dorados.</p></a>
   <a class="card link" href="#liga"><h3>Liga</h3><p class="mute">Pendiente de inscripción. Pronto, clasificación y calendario.</p></a>
